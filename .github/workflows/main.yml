@@ -12,6 +12,7 @@ jobs:
       - run: |
           unzip -q dhewm3-android.zip
           sed -i 's/CMAKE_CXX_STANDARD 98/CMAKE_CXX_STANDARD 11/' dhewm3*/neo/CMakeLists.txt
+          sed -i 's/${src_imgui})/${src_imgui} ${src_editor_tools})/' dhewm3*/neo/CMakeLists.txt
           cd dhewm3*/android
           bash setup.sh
           cd project
