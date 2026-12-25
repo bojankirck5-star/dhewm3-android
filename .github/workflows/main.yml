@@ -1,63 +1,26 @@
-
-name: Compilar Doom 3 para Android
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-
-permissions:
-  contents: read
-
+name: APK
+on: [push, workflow_dispatch]
 jobs:
-  construir:
+  build:
     runs-on: ubuntu-latest
-
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-
     steps:
-      - name: Descargar repositorio
-        uses: actions/checkout@v4
-
-      - name: Extraer proyecto
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
-          mkdir source
-          unzip -q dhewm3-android-github.zip -d source
-          cp -a source/dhewm3-master/. .
-
-      - name: Configurar Android SDK
-        run: |
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "ndk;27.2.12479018" \
-            "cmake;3.22.1" \
-            "platforms;android-34" \
-            "build-tools;34.0.0"
-
-      - name: Descargar dependencias
-        run: |
-          chmod +x android/setup.sh
-          cd android
-          ./setup.sh
-      - name: Configurar Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-      - name: Compilar APK
-        run: |
-          cd android/project
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
-
-      - name: Guardar APK
-        uses: actions/upload-artifact@v4
+          java-version: 17
+      - run: |
+          unzip -q dhewm3-android.zip
+          sed -i 's/CMAKE_CXX_STANDARD 98/CMAKE_CXX_STANDARD 11/' dhewm3*/neo/CMakeLists.txt
+          cd dhewm3*/android
+          bash setup.sh
+          cd project
+          if ! bash gradlew assembleDebug > log.txt 2>&1; then
+            echo "===== ERRORES ====="
+            grep -m 10 -A3 -E "error:|error :|CMake Error|FAILED:" log.txt || tail -n 40 log.txt
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
         with:
-          name: dhewm3-android-arm64
-          path: android/project/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          name: doom3-apk
+          path: dhewm3*/android/project/app/build/outputs/apk/debug/*.apk
